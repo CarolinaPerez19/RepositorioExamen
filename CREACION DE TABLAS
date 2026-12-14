@@ -1,0 +1,325 @@
+DROP TABLE IF EXISTS Imagenes;
+DROP TABLE IF EXISTS LineasPedido;
+DROP TABLE IF EXISTS Productos;
+DROP TABLE IF EXISTS TiposProducto;
+DROP TABLE IF EXISTS Pedidos;
+DROP TABLE IF EXISTS Clientes;
+DROP TABLE IF EXISTS Empleados;
+DROP TABLE IF EXISTS usuarios;
+DROP TABLE IF EXISTS Envios;
+
+
+CREATE TABLE Envios (
+	id INT PRIMARY KEY AUTO_INCREMENT,
+	fechaCreacion DATE NOT NULL, 
+	fechaEntrega DATE,
+	estado ENUM("En preparación", "Enviado", "Entregado") NOT NULL,
+	CONSTRAINT fecha_superior CHECK(fechaCreacion <= fechaEntrega OR fechaEntrega IS NULL)
+	);
+	
+	
+
+CREATE TABLE Usuarios (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    contraseña VARCHAR(255) NOT NULL CHECK (CHAR_LENGTH(contraseña) >= 8),
+    nombre VARCHAR(255) NOT NULL
+);
+
+
+
+CREATE TABLE Empleados (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    usuarioId INT NOT NULL,
+    salario DECIMAL(10, 2) NOT NULL,
+    FOREIGN KEY (usuarioId) REFERENCES Usuarios(id)
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE
+);
+
+
+CREATE TABLE Clientes (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    usuarioId INT NOT NULL,
+    direccionEnvio VARCHAR(255) NOT NULL,
+    codigoPostal VARCHAR(10) NOT NULL,
+    fechaNacimiento DATE NOT NULL,
+    FOREIGN KEY (usuarioId) REFERENCES Usuarios(id)
+        ON DELETE CASCADE 
+        ON UPDATE CASCADE
+);
+
+
+
+
+
+CREATE TABLE Pedidos (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    fechaRealizacion DATE NOT NULL,
+    fechaEnvio DATE,
+    direccionEntrega VARCHAR(255) NOT NULL,
+    comentarios TEXT,
+    clienteId INT NOT NULL,
+    empleadoId INT,
+    envioId INT,
+   FOREIGN KEY (clienteId) REFERENCES Clientes(id) 
+        ON DELETE RESTRICT 
+        ON UPDATE RESTRICT,
+   FOREIGN KEY (empleadoId) REFERENCES Empleados(id) 
+        ON DELETE SET NULL 
+        ON UPDATE SET NULL,
+   FOREIGN KEY (envioId) REFERENCES Envios(id) 
+        ON DELETE SET NULL 
+        ON UPDATE CASCADE
+   
+);
+
+
+
+
+
+CREATE TABLE TiposProducto (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    nombre VARCHAR(255) NOT NULL
+);
+
+
+
+
+
+CREATE TABLE Productos (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    nombre VARCHAR(255) NOT NULL,
+    descripción TEXT,
+    precio DECIMAL(10, 2) NOT NULL CHECK (precio >= 0),
+    tipoProductoId INT NOT NULL,
+    puedeVenderseAMenores BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (tipoProductoId) REFERENCES TiposProducto(id)
+);
+
+
+
+-- CREO QUE TIENES QUE EDITARLA Y PARA ESO BORRARLA ANTES
+CREATE TABLE LineasPedido (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    pedidoId INT NOT NULL,
+    productoId INT NOT NULL,
+    unidades INT NOT NULL CHECK (unidades > 0 AND unidades <= 100),
+    precio DECIMAL(10, 2) NOT NULL CHECK (precio >= 0),
+    FOREIGN KEY (pedidoId) REFERENCES Pedidos(id),
+    FOREIGN KEY (productoId) REFERENCES Productos(id),
+    UNIQUE (pedidoId, productoId)
+);
+
+
+CREATE TABLE Imagenes (
+	id INT PRIMARY KEY AUTO_INCREMENT,
+	productoId INT NOT NULL,
+	enalce VARCHAR(255) NOT NULL,
+	esPrincipal BOOLEAN,
+	fechaSubida DATE,  #es opcional
+	FOREIGN KEY (productoId) REFERENCES Productos(id)
+	ON UPDATE CASCADE
+	ON DELETE CASCADE  #rombo negro
+);
+
+
+
+
+
+DELIMITER //
+CREATE TRIGGER cliente_edad_minima BEFORE INSERT ON Clientes
+FOR EACH ROW
+BEGIN
+    IF TIMESTAMPDIFF(YEAR, NEW.fechaNacimiento, CURDATE()) <= 14 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El cliente debe tener más de 14 años.';
+    END IF;
+END //
+DELIMITER ;
+
+
+
+
+DELIMITER //
+CREATE TRIGGER check_edad_minorista BEFORE INSERT ON LineasPedido
+FOR EACH ROW
+BEGIN
+    DECLARE clienteEdad INT;
+    DECLARE ventaPermitida BOOLEAN;
+
+    SELECT TIMESTAMPDIFF(YEAR, fechaNacimiento, CURDATE()) INTO clienteEdad
+    FROM Clientes INNER JOIN Pedidos ON Clientes.id = Pedidos.clienteId
+    WHERE Pedidos.id = NEW.pedidoId;
+
+    SELECT puedeVenderseAMenores INTO ventaPermitida
+    FROM Productos WHERE id = NEW.productoId;
+
+    IF ventaPermitida = FALSE AND clienteEdad < 18 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'El cliente debe tener al menos 18 años para comprar este producto.';
+    END IF;
+END //
+DELIMITER ;
+
+
+
+
+
+/*
+
+INSERT INTO Usuarios(nombre, contraseña, email)
+	VALUES('Ana', 'aaaaaaaa', 'aaaaaaaa@gmail.com'), ('Beto', 'bbbbbbbb', 'bbbbbbbb@gmail.com'), ('Carla', 'cccccccc', 'cccccccc@gmail.com'), ('Dani', 'dddddddd', 'dddddddd@gmail.com');
+
+
+-- 2. Cliente mayor de 14 (usuario 1)
+INSERT INTO Clientes (usuarioId, direccionEnvio, codigoPostal, fechaNacimiento)
+VALUES (1, 'Calle Sol 1, Sevilla', '41001', '2000-05-10');
+
+-- 3. Cliente mayor de 14 y menor de 18 (usuario 2)
+INSERT INTO Clientes (usuarioId, direccionEnvio, codigoPostal, fechaNacimiento)
+VALUES (2, 'Calle Luna 2, Sevilla', '41002', '2010-03-20');
+
+-- 4. Cliente sin pedidos (usuario 3)
+INSERT INTO Clientes (usuarioId, direccionEnvio, codigoPostal, fechaNacimiento)
+VALUES (3, 'Calle Mar 3, Sevilla', '41003', '1995-08-15');
+
+-- 5. Empleado (usuario 4)
+INSERT INTO Empleados (usuarioId, salario)
+VALUES (4, 1500.00);
+
+-- 6. Tipos de producto
+INSERT INTO TiposProducto (nombre) VALUES
+('Electrónica'), ('Alimentos'), ('Droguería');
+
+-- 7. Productos (1 = Electrónica, 2 = Alimentos)
+INSERT INTO Productos (nombre, precio, tipoProductoId, puedeVenderseAMenores) VALUES
+('Auriculares', 25.00, 1, TRUE),
+('Vino Tinto', 15.00, 2, FALSE),
+('Chocolate', 3.50, 2, TRUE),
+('Cargador USB', 10.00, 1, TRUE),
+('Whisky', 45.00, 2, FALSE);
+
+
+-- 8. Pedido para el cliente 1 (fecha actual, sin fecha de envío)
+INSERT INTO Pedidos(ClienteId, fechaRealizacion, direccionEntrega, comentarios) VALUES
+(1, CURDATE(), 'Calle Ejemplo 45', 'Entrega urgente');
+
+
+-- 9. Líneas de pedido válidas para ese pedido (id 1)
+INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio)
+VALUES (1, 1, 3, 10.00);
+
+INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio)
+VALUES (1, 2, 5, 15.00);
+
+
+-- 10. Unidades fuera de rango (150 > 100) → falla el CHECK de unidades
+#INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio)
+#VALUES (1, 3, 150, 20.00);
+
+-- 11. Precio negativo → falla el CHECK de precio
+#INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio)
+#VALUES (1, 3, 5, -10.00);
+
+-- 12. Cliente menor (clienteId = 2) con producto no vendible a menores
+-- Primero el pedido (este sí funciona):
+#INSERT INTO Pedidos (fechaRealizacion, fechaEnvio, direccionEntrega, comentarios, clienteId)
+#VALUES (CURDATE(), NULL, 'Calle Luna 2', 'Pedido de menor', 2);
+
+-- Ahora la línea con el Whisky (producto 5, no apto) → falla el trigger
+#INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio)
+#VALUES (2, 5, 1, 45.00);
+
+
+-- 13. Producto repetido en el mismo pedido → falla UNIQUE (pedidoId, productoId)
+-- El pedido 1 ya tiene el producto 1 (lo insertaste en el punto 9)
+#INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio)
+#VALUES (1, 1, 2, 10.00);
+
+-- 14. Contraseña de menos de 8 caracteres → falla el CHECK de longitud
+#INSERT INTO Usuarios (nombre, contraseña, email)
+#VALUES ('Eva', 'abc123', 'eva@gmail.com');
+
+-- 15. Cliente menor de 14 años → falla el trigger cliente_edad_minima
+-- Usa un usuario existente (el 4, por ejemplo) y una fecha de hace menos de 14 años
+#INSERT INTO Clientes (usuarioId, direccionEnvio, codigoPostal, fechaNacimiento)
+#VALUES (4, 'Calle Estrella 4, Sevilla', '41004', '2015-06-01');
+
+-- 16. Producto con precio negativo → falla el CHECK de precio
+#INSERT INTO Productos (nombre, precio, tipoProductoId, puedeVenderseAMenores)
+#VALUES ('Producto raro', -5.00, 1, TRUE);
+
+
+-- 1. Cambiar el nombre del usuario 1
+UPDATE Usuarios
+SET nombre = 'Ana María'
+WHERE id = 1;
+
+
+-- 2. Cambiar el salario del empleado 1
+UPDATE Empleados
+SET salario = 1800.00
+WHERE id = 1;
+
+
+-- 3. Cambiar el precio de un producto a un valor positivo (>= 0)
+UPDATE Productos
+SET precio = 27.50
+WHERE id = 1;
+
+-- 4. Poner la fecha de envío del pedido 1 como la fecha actual
+UPDATE Pedidos
+SET fechaEnvio = CURDATE()
+WHERE id = 1;
+
+-- 5. Asignar el empleado 1 al pedido 1
+UPDATE Pedidos
+SET empleadoId = 1
+WHERE id = 1;
+
+-- 6. Contraseña de menos de 8 caracteres → falla el CHECK de longitud
+#UPDATE Usuarios SET contraseña = 'abc123' WHERE id = 1;
+
+-- 7. Precio negativo → falla el CHECK de precio
+#UPDATE Productos SET precio = -10.00 WHERE id = 1;
+
+-- 8. Unidades fuera de rango (> 100) → falla el CHECK de unidades
+#UPDATE LineasPedido SET unidades = 150 WHERE id = 1;
+
+
+-- 1. Borrar un tipo de producto sin productos (Droguería, id 3)
+#DELETE FROM TiposProducto WHERE id = 3;
+
+-- 2. Borrar un usuario que sea cliente SIN pedidos (usuario 3 → cliente 3)
+-- El cliente 3 se borra en cascada
+#DELETE FROM Usuarios
+#WHERE id = 3;
+
+-- 3. Borrar un cliente con pedidos → DEBE FALLAR (ON DELETE RESTRICT)
+#DELETE FROM Clientes
+#WHERE id = 1;
+
+-- 4. Borrar un empleado asociado a un pedido → empleadoId pasa a NULL
+##HERE id = 1;
+
+
+*/
+
+
+INSERT INTO Envios (fechaCreacion, fechaEntrega, Estado) VALUES 
+('2025-10-23', NULL, "En preparacion"), -- Pedido 1 y 2
+('2010-06-03', '2010-06-05', "Entregado"), -- Pedido 3
+('2025-10-22', NULL, "En preparacion"); -- Pedido 5
+
+
+-- modificar el insert de pedido y añadir envioId
+
+
+
+
+
+
+
+
+
