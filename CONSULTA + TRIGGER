@@ -1,0 +1,32 @@
+
+-- consulta
+
+SELECT
+p.nombre AS Producto, COUNT(i.id) AS total_fotos
+FROM Productos p
+LEFT JOIN Imagenes i ON i.productoId = p.id  #left para que también salgan los que count = 0
+GROUP BY p.id, p.nombre  #para que no solo haya una con la suma de todos
+HAVING total_fotos < 3
+ORDER BY total_fotos ASC;
+
+
+-- trigger
+
+DELIMITER //
+
+CREATE TRIGGER tg_validacion_fotos
+BEFORE INSERT ON Imagenes
+FOR EACH ROW
+BEGIN
+DECLARE total_fotos INT;
+
+SELECT COUNT(*) INTO total_fotos
+FROM Imagenes
+WHERE productoId = NEW.productoId;
+
+IF total_fotos >= 5 THEN
+SIGNAL SQLSTATE '45000'
+SET MESSAGE_TEXT = 'Error: Máximo de 5 fotos alcanzado.';
+END IF;
+
+END //
