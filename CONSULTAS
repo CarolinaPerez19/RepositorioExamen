@@ -1,0 +1,134 @@
+#PRÁCTICA 4
+#Lista todos los usuarios en la tabla `Usuarios`, mostrando solo sus nombres y correos electrónicos.
+SELECT nombre, email FROM usuarios;
+
+
+#Muestra los empleados con su salario y el nombre correspondiente en la tabla `Usuarios`.
+SELECT Usuarios.nombre, Empleados.salario 
+FROM Empleados 
+JOIN Usuarios ON Empleados.usuarioId = Usuarios.id;
+
+
+#Obtén los productos de la tabla `Productos` que tienen un precio mayor o igual a 20.00.
+SELECT nombre, precio FROM Productos WHERE precio >= 20.00;
+
+
+#Lista los clientes con su dirección de envío, código postal y fecha de nacimiento.
+SELECT Usuarios.nombre, Clientes.direccionEnvio, Clientes.codigoPostal, Clientes.fechaNacimiento 
+FROM Clientes 
+JOIN Usuarios ON Clientes.usuarioId = Usuarios.id;
+
+
+#Encuentra el salario promedio de los empleados.
+SELECT AVG(salario) AS salario_promedio FROM empleados;
+
+
+#Obtén el número total de productos agrupados por tipo de producto.			!!!!!
+SELECT TiposProducto.nombre AS tipo, COUNT(Productos.id) AS total_productos 
+FROM Productos 
+JOIN TiposProducto ON Productos.tipoProductoId = TiposProducto.id 
+GROUP BY TiposProducto.nombre;
+
+
+#Lista los pedidos realizados por cada cliente con su nombre y la fecha de realización.
+SELECT Usuarios.nombre AS cliente, Pedidos.fechaRealizacion 
+FROM Pedidos 
+JOIN Clientes ON Pedidos.clienteId = Clientes.id 
+JOIN Usuarios ON Clientes.usuarioId = Usuarios.id;
+
+
+#Cliente que ha pedido la menor variedad de productos.
+SELECT u.nombre AS cliente, COUNT(DISTINCT lp.productoId) AS numero_productos_distintos
+FROM Clientes c
+JOIN Pedidos p ON c.id = p.clienteId
+JOIN LineasPedido lp ON p.id = lp.pedidoId
+JOIN Usuarios u ON c.usuarioId = u.id
+GROUP BY c.id, u.nombre
+ORDER BY numero_productos_distintos ASC
+LIMIT 1;
+
+
+#Encuentra los pedidos realizados por clientes mayores de edad (18 años o más).		DISTINTO QUE LA SOLUCION QUE TE DAN
+SELECT p.*
+FROM pedidos p
+	JOIN clientes c ON p.clienteId=c.id
+WHERE TIMESTAMPDIFF(YEAR, C.fechaNacimiento, p.fechaRealizacion) >= 18;
+
+
+
+#Encuentra los productos que no han sido pedidos por ningún cliente menor de 18 años.
+SELECT pr.id AS producto_id, pr.nombre
+FROM Productos pr
+WHERE pr.id NOT IN (
+  SELECT lp.productoId
+  FROM LineasPedido lp
+  JOIN Pedidos p ON lp.pedidoId = p.id
+  JOIN Clientes c ON p.clienteId = c.id
+  WHERE TIMESTAMPDIFF(YEAR, c.fechaNacimiento, CURDATE()) < 18
+);
+
+
+
+#Muestra los pedidos y las líneas de pedido asociadas, incluyendo el nombre del producto y las unidades solicitadas.
+SELECT Pedidos.id AS pedido_id, Productos.nombre AS producto, LineasPedido.unidades 
+FROM LineasPedido 
+JOIN Pedidos ON LineasPedido.pedidoId = Pedidos.id 
+JOIN Productos ON LineasPedido.productoId = Productos.id;
+
+
+
+#Lista los productos no permitidos para menores (`puedeVenderseAMenores = FALSE`) y sus precios.
+SELECT nombre, precio 
+FROM Productos 
+WHERE puedeVenderseAMenores = FALSE;
+
+
+#Lista los clientes cuya mayoría de productos pedidos (en cantidad total de unidades) son aquellos no permitidos para menores de 18 años.
+SELECT c.id AS cliente_id, u.nombre, u.email
+FROM Clientes c
+JOIN Usuarios u ON c.usuarioId = u.id
+JOIN Pedidos p ON c.id = p.clienteId
+JOIN LineasPedido lp ON p.id = lp.pedidoId
+JOIN Productos pr ON lp.productoId = pr.id
+GROUP BY c.id
+HAVING 
+  (SELECT SUM(lp1.unidades)
+   FROM LineasPedido lp1
+   JOIN Productos pr1 ON lp1.productoId = pr1.id
+   JOIN Pedidos p1 ON lp1.pedidoId = p1.id
+   WHERE p1.clienteId = c.id AND pr1.puedeVenderseAMenores = FALSE) >
+  (SELECT SUM(lp2.unidades)
+   FROM LineasPedido lp2
+   JOIN Productos pr2 ON lp2.productoId = pr2.id
+   JOIN Pedidos p2 ON lp2.pedidoId = p2.id
+   WHERE p2.clienteId = c.id AND pr2.puedeVenderseAMenores = TRUE);
+   
+   
+   
+# Consulta para listar el nombre de los clientes (sin repeticiones) que tengan al menos un pedido sin entregar.
+SELECT DISTINCT u.nombre FROM usuarios u
+	JOIN clientes c ON c.usuarioId=u.id
+	JOIN pedidos p ON c.id = p.clienteId
+	LEFT JOIN envios e ON e.id = p.envioId
+WHERE e.estado <> "Entregado" OR p.envioId IS NULL
+;
+
+
+#Consulta para mostrar los envios sin fecha de entrega que contengan pedidos demás de un cliente distinto ordenados por fecha
+# de envío. Para cada envío necesiamos el id de envio, fecha de envio y el numero de clientes distintos del envio.
+
+SELECT e.id, e.fechaCreacion, COUNT(DISTINCT p.clienteId) AS distinto
+FROM envios e
+	JOIN pedidos p	ON e.id=p.envioId
+WHERE e.fechaEntrega IS NULL -- tambien vale en el having pq tambien se agrupa
+GROUP BY e.id
+HAVING distinto > 1
+ORDER BY e.fechaCreacion;
+
+
+-- LIKE PARA CADENAS, IS PARA NULL Y = PARA LO OTRO
+-- garantizar que todas o unas es copiar y pegar del tema de transaccion y cambiar mensaje de error y pegar antes del commit
+
+-- trigger cree un triger llamado alsdfl que impida que un pedidio sea enviado si no incluye productos fisicos (que no se aocio
+-- un pedido a un envio)(actualizar un pedido e insertarle un id, o insert sobre pedido)(befor insert/update en la tabla pedido)
+-- (new.id si alguna linea producto asociada a ewswes id contiene a un producto fisico) (count si es o)
