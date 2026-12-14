@@ -1,0 +1,24 @@
+-- 1. TABLA: PedidosProveedor, que contenga el nombre del proveedor al que se hace el pedido (por defecto será "Amazon"), 
+-- la fecha de realización del pedido, el producto solicitado, la cantidad del mismo (por defecto, será 1) y el 
+-- empleado que ha hecho el pedido.
+-- Cada pedido a proveedor sólo incluye un producto, y es gestionado por un único empleado.
+
+
+DROP TABLE IF EXISTS PedidosProveedor;
+
+
+CREATE TABLE PedidosProveedor (
+	id INT PRIMARY KEY AUTO_INCREMENT,
+	nombreProveedor VARCHAR(255) DEFAULT 'Amazon',
+	fecha DATE NOT NULL,
+	productoId INT NOT NULL,
+	cantidad INT DEFAULT 1,  
+	empleadoId INT NOT NULL,
+	FOREIGN KEY (empleadoId) REFERENCES Empleados(id)
+		ON DELETE RESTRICT
+		ON UPDATE CASCADE,
+	FOREIGN KEY (productoId) REFERENCES Productos(id)
+		ON DELETE RESTRICT
+		ON UPDATE CASCADE
+);
+
