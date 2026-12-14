@@ -1,0 +1,114 @@
+#LABORATORIO 5.1
+
+
+-- 1. Se podrá registrar un cliente premium por cada 5000 euros de facturación total de la empresa en pedidos del mes anterior
+-- WHERE TIMESTAMPDIFF(MONTH, p.fechaInicio, CURDATE()) = 1   esto cuenta que haya pasado un mes entre fechas no que sea del mes anterior
+
+-- 2. Para contabilizar el número de clientes premium registrados este mes
+
+-- 3. Limitar máximo de clientes premium por mes. Si se sobrepasa, ERROR: "límite de clientes premium alcanzado"
+
+-- 4. Registrar cliente premium: usuario y cliente nuevo con pedido con linea de pedido + "Smartphone" a 0€
+
+
+
+ DELIMITER //
+
+CREATE PROCEDURE registrar_cliente_premium(
+  IN p_email VARCHAR(255),
+  IN p_contrasena VARCHAR(255),
+  IN p_nombre VARCHAR(255),
+  IN p_direccionEnvio VARCHAR(255),
+  IN p_codigoPostal VARCHAR(10),
+  IN p_fechaNacimiento DATE
+)
+BEGIN
+  DECLARE v_usuarioId INT;
+  DECLARE v_clienteId INT;
+  DECLARE v_pedidoId INT;
+  DECLARE v_smartphoneId INT;
+  DECLARE v_facturacionTotal DECIMAL(10, 2);
+  DECLARE v_clientesPremiumPermitidos INT;
+  DECLARE v_clientesPremiumRegistrados INT;
+
+  -- Manejo de errores
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+      ROLLBACK;
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Error al registrar cliente premium';
+  END;
+
+  -- Iniciar transacción
+  START TRANSACTION;
+
+  -- Calcular la facturación total del mes anterior
+  SELECT SUM(lp.precio * lp.unidades)
+  INTO v_facturacionTotal
+  FROM LineasPedido lp
+  JOIN Pedidos p ON lp.pedidoId = p.id
+  WHERE MONTH(p.fechaRealizacion) = MONTH(CURDATE()) - 1
+  AND YEAR(p.fechaRealizacion) = YEAR(CURDATE());
+
+  IF v_facturacionTotal IS NULL THEN
+      SET v_facturacionTotal = 0; -- Si no hay facturación, se considera 0.
+  END IF;
+
+  -- Calcular cuántos clientes premium están permitidos
+  SET v_clientesPremiumPermitidos = FLOOR(v_facturacionTotal / 5000);
+
+  -- Contar cuántos clientes premium se han registrado este mes
+  SELECT COUNT(DISTINCT p.clienteId)
+  INTO v_clientesPremiumRegistrados
+  FROM Pedidos p
+  JOIN LineasPedido lp ON p.id = lp.pedidoId
+  JOIN Productos prod ON lp.productoId = prod.id
+  WHERE prod.nombre = 'Smartphone' AND lp.precio = 0
+  AND MONTH(p.fechaRealizacion) = MONTH(CURDATE())
+  AND YEAR(p.fechaRealizacion) = YEAR(CURDATE());
+
+  -- Verificar si se ha alcanzado el límite de clientes premium
+  -- IGUAL TAMBINE?????????
+  IF v_clientesPremiumRegistrados >= v_clientesPremiumPermitidos THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Límite de clientes premium alcanzado';
+  END IF;
+
+  -- Crear el usuario
+  INSERT INTO Usuarios (email, contraseña, nombre)
+  VALUES (p_email, p_contrasena, p_nombre);
+
+  SET v_usuarioId = LAST_INSERT_ID();
+
+  -- Crear el cliente
+  INSERT INTO Clientes (usuarioId, direccionEnvio, codigoPostal, fechaNacimiento)
+  VALUES (v_usuarioId, p_direccionEnvio, p_codigoPostal, p_fechaNacimiento);
+
+  SET v_clienteId = LAST_INSERT_ID();
+
+  -- Obtener el ID del producto "Smartphone"
+  SELECT id INTO v_smartphoneId
+  FROM Productos
+  WHERE nombre = 'Smartphone';
+
+  IF v_smartphoneId IS NULL THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El producto "Smartphone" no existe';
+  END IF;
+
+  -- Crear el pedido por defecto
+  INSERT INTO Pedidos (clienteId, direccionEntrega, fechaRealizacion)
+  VALUES (v_clienteId, p_direccionEnvio, CURDATE());
+
+  SET v_pedidoId = LAST_INSERT_ID();
+
+  -- Insertar la línea de pedido con precio 0
+  INSERT INTO LineasPedido (pedidoId, productoId, unidades, precio)
+  VALUES (v_pedidoId, v_smartphoneId, 1, 0);
+
+  -- Confirmar transacción
+  COMMIT;
+END//
+
+DELIMITER ;
+
+
+
+-- CALL registrar_cliente_premium('email@domain.com', 'password123', 'Nombre Cliente', 'Dirección Cliente', '12345', '1990-01-01');
