@@ -21,3 +21,9 @@ encuentran numerosas instrucciones SQL, encargadas de crear una base de datos, u
 https://www.mariadbtutorial.com/getting-started/mariadb-sample-database/). Para cargar este archivo en HeidiSQL (que enviará el SQL a MariaDB Server), pulse sobre
 Archivo -> Ejecutar Archivo SQL, selecciónelo y ejecútelo. Cuando termine, actualice (con la BBDD nation marcada, pulse sobre el 7º icono del menú superior, que es
 un icono de recarga en verde) y vea los cambios producidos. Explore HeidiSQL para familiarizarse con el entorno y explore la pestaña de Datos.
+
+
+llamar un procedimiento CALL ALDNDK;
+una funcion JSODNVOD()
+un trigger no
+una vista SELECT dfvoandf;
