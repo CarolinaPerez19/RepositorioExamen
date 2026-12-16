@@ -2,7 +2,7 @@ COMO ENTRAR
 
 Conecte con MariaDB Server utilizando el usuario root y la contraseña root especificado en la instalación de MariaDB Server. Si no se acuerda o la ha perdido,
 deberá desinstalar MariaDB Server y volver a instalarlo. Puede encontrar un paso a paso aquí: https://www.heidisql.com/help.php#connecting, pulse en +Nueva y
-deje los datos por defecto, solamente introduzca la contraseña de root especificada en la instalación.
+deje los datos por defecto, solamente introduzca la contraseña de root especificada en la instalación.  CONTRASEÑA:iissi$root, la mia por si acaso es Carolina19
 Cree una nueva base de datos llamada "nation" haciendo click derecho en la parte izquierda de la ventana de HeidiSQL, Crear nuevo -> base de datos. Nombre: nation,
 Collation: utf8mb3_general_ci.
 Cree un nuevo usuario llamado iissi_user. Para ello, clique en el botón de administrador de usuarios en la ventana de HeidiSQL (menú superior, 8º botón desde
