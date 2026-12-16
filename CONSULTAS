@@ -54,6 +54,12 @@ FROM pedidos p
 	JOIN clientes c ON p.clienteId=c.id
 WHERE TIMESTAMPDIFF(YEAR, C.fechaNacimiento, p.fechaRealizacion) >= 18;
 
+la q te dan:
+ SELECT Usuarios.nombre AS cliente, Pedidos.fechaRealizacion 
+ FROM Pedidos 
+ JOIN Clientes ON Pedidos.clienteId = Clientes.id 
+ JOIN Usuarios ON Clientes.usuarioId = Usuarios.id 
+ WHERE TIMESTAMPDIFF(YEAR, Clientes.fechaNacimiento, pedidos.fechaRealizacion) >= 18;
 
 
 #Encuentra los productos que no han sido pedidos por ningún cliente menor de 18 años.
