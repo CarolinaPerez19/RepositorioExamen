@@ -1,9 +1,11 @@
 #LABORATORIO 5.2
--- Diseña un trigger llamado limitar_cantidad_por_cliente que imponga un límite dinámico en la cantidad total de unidades permitidas en un pedido. El límite dependerá del historial de compras del cliente:
+-- Diseña un trigger llamado limitar_cantidad_por_cliente que imponga un límite dinámico en la cantidad total de unidades permitidas en un pedido. El límite
+dependerá del historial de compras del cliente:
 
 -- Si el cliente tiene menos de 10 pedidos, el límite será fijo: 200 unidades por pedido.
 -- Si el cliente tiene 10 o más pedidos, el límite será el doble de la media de unidades por pedido de ese cliente.
--- El trigger debe ejecutarse antes de insertar una nueva línea de pedido en la tabla LineasPedido. Si la cantidad total de unidades del pedido supera el límite calculado para el cliente, se debe lanzar un error con un mensaje adecuado.
+-- El trigger debe ejecutarse antes de insertar una nueva línea de pedido en la tabla LineasPedido. Si la cantidad total de unidades del pedido supera el límite
+calculado para el cliente, se debe lanzar un error con un mensaje adecuado.
 
 -- Inserte los datos que considere adecuados para probar que el trigger se comporta adecuadamente.
 
